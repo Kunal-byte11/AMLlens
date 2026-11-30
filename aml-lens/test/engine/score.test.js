@@ -58,10 +58,10 @@ describe('scoreAlert', () => {
     expect(triggered.map((t) => t.rule)).not.toContain('R2');
   });
 
-  it('scores R2-only as 25 and Low', () => {
+  it('scores R2-only as 35 and Medium', () => {
     const { score, band } = scoreAlert(R2_ALERT, DEFAULT_CONFIG);
-    expect(score).toBe(25);
-    expect(band).toBe('Low');
+    expect(score).toBe(35);
+    expect(band).toBe('Medium');
   });
 
   it('scores R3-only as 30 and Medium', () => {

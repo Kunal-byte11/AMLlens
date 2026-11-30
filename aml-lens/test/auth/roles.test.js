@@ -82,11 +82,11 @@ describe('requireRole', () => {
 
   it('throws E_FORBIDDEN for an Analyst requiring Manager', async () => {
     mockAnalyst('acc-003');
-    await expect(requireRole('acc-003', 'Manager')).rejects.toThrow('E_FORBIDDEN');
+    await expect(requireRole('acc-003', 'Manager')).rejects.toThrow(/requires the Manager role/);
   });
 
   it('throws E_FORBIDDEN for a user in no group', async () => {
     requestJira.mockResolvedValue({ json: async () => ({ values: [] }) });
-    await expect(requireRole('acc-nobody', 'Analyst')).rejects.toThrow('E_FORBIDDEN');
+    await expect(requireRole('acc-nobody', 'Analyst')).rejects.toThrow(/aml-analysts group/);
   });
 });

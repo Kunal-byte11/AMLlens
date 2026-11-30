@@ -27,7 +27,7 @@ export const DEFAULT_CONFIG = {
   // Weights for each rule (summed, capped at 100)
   weights: {
     R1: 40,
-    R2: 25,
+    R2: 35,  // raised from 25 so R2-only alerts reach Medium (band >= 30)
     R3: 30,
   },
 

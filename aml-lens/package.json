@@ -27,7 +27,7 @@
     "prettier": "3.10.1"
   },
   "jest": {
-    "extensionsToTreatAsEsm": [".js", ".jsx"],
+    "extensionsToTreatAsEsm": [".jsx"],
     "transform": {},
     "testEnvironment": "node",
     "coverageThreshold": {

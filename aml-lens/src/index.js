@@ -1,20 +1,17 @@
-// Main entry point: exports the Forge resolver/action handler.
-// All resolvers and actions are routed through here.
-// TR-008: role check is in each resolver before any work is done.
+// Main entry point.
+// UI Kit 2: the same function handles both resolver (invoke) calls and UI rendering.
+// Forge routes to this handler for all modules.
 
 import Resolver from '@forge/resolver';
 import { safeMessage } from './errors.js';
 import { logger } from './logger.js';
 import { requireRole } from './auth/roles.js';
 
-// Resolvers
 import { getAssessment, saveEditedNote } from './resolvers/alerts.js';
 import { recordDecision } from './resolvers/decisions.js';
 import { listAudit } from './resolvers/audit.js';
 import { runEvaluation } from './resolvers/evaluation.js';
 import { seedAlerts, getConfig, updateConfig } from './resolvers/admin.js';
-
-// Agent actions
 import { getAlertContext, submitDraftNote } from './agent/actions.js';
 
 const resolver = new Resolver();
@@ -26,7 +23,7 @@ resolver.define('getAssessment', async ({ payload, context }) => {
     await requireRole(context.accountId, 'Analyst');
     return { ok: true, data: await getAssessment(payload.issueKey) };
   } catch (err) {
-    logger.error('resolver_error', { resolver: 'getAssessment', code: err.code, message: err.message });
+    logger.error('resolver_error', { resolver: 'getAssessment', code: err.code });
     return { ok: false, error: safeMessage(err) };
   }
 });
@@ -44,12 +41,8 @@ resolver.define('saveEditedNote', async ({ payload, context }) => {
 resolver.define('recordDecision', async ({ payload, context }) => {
   try {
     await requireRole(context.accountId, 'Analyst');
-    // Fetch the reviewer's display name from Jira.
     const reviewerName = context.displayName || 'Unknown reviewer';
-    return {
-      ok: true,
-      data: await recordDecision(payload, context.accountId, reviewerName),
-    };
+    return { ok: true, data: await recordDecision(payload, context.accountId, reviewerName) };
   } catch (err) {
     logger.error('resolver_error', { resolver: 'recordDecision', code: err.code });
     return { ok: false, error: safeMessage(err) };
@@ -83,10 +76,7 @@ resolver.define('runEvaluation', async ({ payload: _payload, context }) => {
 resolver.define('seedAlerts', async ({ payload, context }) => {
   try {
     await requireRole(context.accountId, 'Admin');
-    return {
-      ok: true,
-      data: await seedAlerts(payload.projectKey || 'AML', payload.batchSize || 10),
-    };
+    return { ok: true, data: await seedAlerts(payload.projectKey || 'AML', payload.batchSize || 10) };
   } catch (err) {
     logger.error('resolver_error', { resolver: 'seedAlerts', code: err.code });
     return { ok: false, error: safeMessage(err) };
@@ -117,7 +107,6 @@ resolver.define('updateConfig', async ({ payload, context }) => {
 
 resolver.define('aml-lens-get-alert-context', async ({ payload, context }) => {
   try {
-    // Agent actions use the invoking user's role.
     await requireRole(context.accountId, 'Analyst');
     return { ok: true, data: await getAlertContext(payload.issueKey) };
   } catch (err) {

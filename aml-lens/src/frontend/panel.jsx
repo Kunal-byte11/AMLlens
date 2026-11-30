@@ -1,19 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  Box, Stack, Inline,
-  Text, Heading, Strong, Lozenge,
-  Button, SectionMessage, Spinner,
+  Box, Stack, Inline, Text, Heading, Strong, Lozenge,
+  Button, SectionMessage, Spinner, useProductContext,
 } from '@forge/react';
 import { Timeline } from './components/Timeline.jsx';
 import { DraftNote } from './components/DraftNote.jsx';
 import { DecisionDialog } from './components/DecisionDialog.jsx';
 
-const BAND_APPEARANCE = {
-  Low: 'success',
-  Medium: 'moved',
-  High: 'removed',
-};
+const BAND_APPEARANCE = { Low: 'success', Medium: 'moved', High: 'removed' };
 
 const RULE_DESCRIPTIONS = {
   R1: 'Near-threshold deposits',
@@ -21,11 +16,22 @@ const RULE_DESCRIPTIONS = {
   R3: 'Amount spike vs customer history',
 };
 
-function formatAmount(inr) {
+function formatAmountInr(inr) {
+  if (inr === undefined || inr === null) return '—';
   return `INR ${inr.toLocaleString('en-IN')}`;
 }
 
+function describeRule({ rule, params }) {
+  if (rule === 'R1') return `${params.count || '3+'} cash deposits between ${formatAmountInr(params.lower)} and ${formatAmountInr(params.upper)} within ${params.windowDays} days.`;
+  if (rule === 'R2') return `${params.count || '10+'} transactions within ${params.windowHours} hours.`;
+  if (rule === 'R3') return `Transaction unusually large (>=${params.spikeMult}x the customer's trailing median).`;
+  return '';
+}
+
 export function Panel() {
+  const context = useProductContext();
+  const issueKey = context?.extension?.issue?.key;
+
   const [assessment, setAssessment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,9 +39,6 @@ export function Panel() {
   const [noAccess, setNoAccess] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [decisionRecorded, setDecisionRecorded] = useState(false);
-
-  // Get the issueKey from the Forge context.
-  const issueKey = window.__forge?.context?.extension?.issue?.key || null;
 
   useEffect(() => {
     if (!issueKey) {
@@ -52,21 +55,15 @@ export function Panel() {
     try {
       const res = await invoke('getAssessment', { issueKey });
       if (!res.ok) {
-        if (res.error?.includes('E_FORBIDDEN')) {
-          setNoAccess(true);
-        } else if (res.error?.includes('E_NOT_FOUND')) {
-          setNotAlert(true);
-        } else {
-          setError(res.error || 'Could not load this assessment. Try again, or contact your administrator. (Ref: E_INTERNAL)');
-        }
+        if (res.error?.includes('E_FORBIDDEN')) setNoAccess(true);
+        else if (res.error?.includes('E_NOT_FOUND')) setNotAlert(true);
+        else setError(res.error || 'Could not load this assessment. (Ref: E_INTERNAL)');
       } else {
         setAssessment(res.data);
-        if (res.data?.decisionSummary) {
-          setDecisionRecorded(true);
-        }
+        if (res.data?.decisionSummary) setDecisionRecorded(true);
       }
-    } catch (err) {
-      setError('We could not load this assessment. Try again, or contact your administrator. (Ref: E_INTERNAL)');
+    } catch {
+      setError('Could not load this assessment. Try again. (Ref: E_INTERNAL)');
     } finally {
       setLoading(false);
     }
@@ -74,22 +71,17 @@ export function Panel() {
 
   if (loading) {
     return (
-      <Box>
-        <Inline space="space.100" alignBlock="center">
-          <Spinner />
-          <Text>Loading assessment...</Text>
-        </Inline>
-      </Box>
+      <Inline space="space.100" alignBlock="center">
+        <Spinner size="small" />
+        <Text>Loading assessment...</Text>
+      </Inline>
     );
   }
 
   if (noAccess) {
     return (
       <SectionMessage appearance="error">
-        <Text>
-          You do not have access to AML Lens. Ask an administrator to add you to the
-          aml-analysts group.
-        </Text>
+        <Text>You do not have access to AML Lens. Ask an administrator to add you to the aml-analysts group.</Text>
       </SectionMessage>
     );
   }
@@ -109,26 +101,16 @@ export function Panel() {
   if (!assessment) return null;
 
   const { score, band, rulesVersion, triggered = [], timeline = [], draft, decisionSummary } = assessment;
-
-  // Collect all flagged transactions for the decision dialog.
   const flaggedTxnIds = new Set(triggered.flatMap((t) => t.txnIds || []));
   const flaggedTxns = timeline.filter((t) => flaggedTxnIds.has(t.txnId));
 
-  function handleDecisionConfirmed(data) {
-    setShowDialog(false);
-    setDecisionRecorded(true);
-    // Reload to get updated decisionSummary.
-    loadAssessment();
-  }
-
   return (
-    <Box>
+    <Box padding="space.200">
       <Stack space="space.200">
+
         {/* Header */}
         <Inline space="space.100" alignBlock="center">
-          <Heading size="large">
-            Risk score: {score} / 100
-          </Heading>
+          <Heading as="h2">Risk score: {score} / 100</Heading>
           <Lozenge appearance={BAND_APPEARANCE[band] || 'default'}>{band}</Lozenge>
           <Text>{rulesVersion}</Text>
         </Inline>
@@ -136,60 +118,47 @@ export function Panel() {
 
         {/* Why this alert */}
         {triggered.length > 0 ? (
-          <Box>
-            <Heading size="medium">Why this alert</Heading>
-            <Stack space="space.050">
-              {triggered.map((t) => (
-                <Box key={t.rule}>
-                  <Text>
-                    <Strong>{t.rule} - {RULE_DESCRIPTIONS[t.rule] || t.rule}</Strong>
-                    {' '}({t.clauseId}):{' '}
-                    {describeRule(t)}
-                  </Text>
-                </Box>
-              ))}
-            </Stack>
-          </Box>
+          <Stack space="space.050">
+            <Heading as="h3">Why this alert</Heading>
+            {triggered.map((t) => (
+              <Text key={t.rule}>
+                <Strong>{t.rule} — {RULE_DESCRIPTIONS[t.rule]}</Strong> ({t.clauseId}): {describeRule(t)}
+              </Text>
+            ))}
+          </Stack>
         ) : (
           <SectionMessage appearance="information">
             <Text>No rules triggered. This alert is banded Low.</Text>
           </SectionMessage>
         )}
 
-        {/* Evidence timeline */}
-        <Box>
-          <Heading size="medium">Evidence timeline</Heading>
+        {/* Timeline */}
+        <Stack space="space.050">
+          <Heading as="h3">Evidence timeline</Heading>
           <Timeline timeline={timeline} />
-        </Box>
+        </Stack>
 
-        {/* AI draft note */}
+        {/* AI draft */}
         <DraftNote
           issueKey={issueKey}
           initialDraft={draft}
           onSaved={(updated) => setAssessment((a) => ({ ...a, draft: updated }))}
         />
 
-        {/* Decision section */}
-        <Box>
-          {decisionRecorded && decisionSummary ? (
-            <SectionMessage appearance="success">
-              <Text>
-                Decision recorded by {decisionSummary.reviewerName} on{' '}
-                {new Date(decisionSummary.decidedAt).toLocaleDateString('en-IN', {
-                  day: '2-digit', month: 'short', year: 'numeric',
-                })}.
-              </Text>
-            </SectionMessage>
-          ) : (
-            <Button
-              appearance="primary"
-              onClick={() => setShowDialog(true)}
-              isDisabled={decisionRecorded}
-            >
-              Record decision
-            </Button>
-          )}
-        </Box>
+        {/* Decision */}
+        {decisionRecorded && decisionSummary ? (
+          <SectionMessage appearance="success">
+            <Text>
+              Decision recorded by {decisionSummary.reviewerName} on{' '}
+              {new Date(decisionSummary.decidedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}.
+            </Text>
+          </SectionMessage>
+        ) : (
+          <Button appearance="primary" onClick={() => setShowDialog(true)}>
+            Record decision
+          </Button>
+        )}
+
       </Stack>
 
       {showDialog && (
@@ -198,30 +167,9 @@ export function Panel() {
           flaggedTxns={flaggedTxns}
           draftHash={draft?.draftHash}
           onClose={() => setShowDialog(false)}
-          onConfirmed={handleDecisionConfirmed}
+          onConfirmed={() => { setShowDialog(false); setDecisionRecorded(true); loadAssessment(); }}
         />
       )}
     </Box>
   );
-}
-
-function describeRule(triggered) {
-  const { rule, params } = triggered;
-  if (rule === 'R1') {
-    return `${params.count || '3+'} cash deposits between ${
-      formatAmount(params.lower)
-    } and ${formatAmount(params.upper)} within ${params.windowDays} days.`;
-  }
-  if (rule === 'R2') {
-    return `${params.count || '10+'} transactions within ${params.windowHours} hours.`;
-  }
-  if (rule === 'R3') {
-    return `Transaction unusually large (>=${params.spikeMult}x the customer's trailing median).`;
-  }
-  return '';
-}
-
-function formatAmount(inr) {
-  if (inr === undefined || inr === null) return '—';
-  return `INR ${inr.toLocaleString('en-IN')}`;
 }

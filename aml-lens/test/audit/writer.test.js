@@ -71,23 +71,23 @@ describe('writeAudit', () => {
   it('writes a record and returns the KVS key', async () => {
     const key = await writeAudit(validRecord);
     expect(key).toMatch(/^audit:AML-1:/);
-    expect(storeMock.setItem).toHaveBeenCalledOnce();
+    expect(storeMock.setItem).toHaveBeenCalledTimes(1);
   });
 
   it('throws E_VALIDATION on a missing required field', async () => {
     const bad = { ...validRecord };
     delete bad.decision;
-    await expect(writeAudit(bad)).rejects.toThrow('E_VALIDATION');
+    await expect(writeAudit(bad)).rejects.toThrow(/missing required field/);
   });
 
   it('throws E_VALIDATION on a reason shorter than 20 chars', async () => {
     const bad = { ...validRecord, reason: 'Too short' };
-    await expect(writeAudit(bad)).rejects.toThrow('E_VALIDATION');
+    await expect(writeAudit(bad)).rejects.toThrow(/at least 20 characters/);
   });
 
   it('throws E_VALIDATION on an invalid decision value', async () => {
     const bad = { ...validRecord, decision: 'APPROVE' };
-    await expect(writeAudit(bad)).rejects.toThrow('E_VALIDATION');
+    await expect(writeAudit(bad)).rejects.toThrow(/Invalid decision/);
   });
 
   it('sets draftEdited=false when draft and final hashes match', async () => {

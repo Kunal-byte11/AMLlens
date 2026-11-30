@@ -1,6 +1,6 @@
 // Thin wrapper around @forge/kvs.
 // All KVS access goes through here so tests can mock one module.
-// TR-009: audit writer only creates; no update or delete is exported.
+// TR-009: audit writer only creates; no update or delete is exported for audit keys.
 
 import { kvs } from '@forge/kvs';
 import { InternalError } from '../errors.js';
@@ -24,20 +24,61 @@ export async function setItem(key, value) {
   }
 }
 
-// List keys by prefix. Returns an array of matching value objects.
-// KVS query API: [VERIFY exact method against @forge/kvs docs, T-005]
+// List keys by prefix.
+// Primary: uses kvs.query() prefix API (verify exact syntax in T-005 spike).
+// Fallback: if the prefix query is unavailable, reads from an explicit index key.
+// Returns an array of objects with { key, value }.
 export async function listByPrefix(prefix) {
   try {
-    // @forge/kvs query API (verify exact usage against docs)
+    // [VERIFY: exact kvs.query API against @forge/kvs 2.1.3, T-005 Q4]
     const result = await kvs.query().where('key', kvs.startsWith(prefix)).getMany();
     return result.results || [];
   } catch (err) {
-    logger.error('kvs_query_failed', { prefix, message: err.message });
-    throw new InternalError('Storage query failed.');
+    // If the query API is unavailable, fall back to index-based lookup.
+    logger.warn('kvs_query_fallback', { prefix, message: err.message });
+    return listByIndex(prefix);
   }
 }
 
-// Only exposed for seeding and config updates - not for audit records.
+// Index-based fallback: reads a list of keys stored under `index:{prefix}`,
+// then fetches each value individually.
+// The index is maintained by appendToIndex (called by setItem wrappers that need it).
+async function listByIndex(prefix) {
+  try {
+    const indexKey = `index:${prefix}`;
+    const index = await kvs.get(indexKey);
+    if (!Array.isArray(index) || index.length === 0) return [];
+    const results = [];
+    for (const key of index) {
+      const value = await kvs.get(key);
+      if (value !== null && value !== undefined) {
+        results.push({ key, value });
+      }
+    }
+    return results;
+  } catch (err) {
+    logger.error('kvs_index_failed', { prefix, message: err.message });
+    throw new InternalError('Storage index read failed.');
+  }
+}
+
+// Appends a key to the prefix index. Call this whenever a new prefixed key is written
+// (e.g. audit records, alert records) to support the index fallback.
+export async function appendToIndex(prefix, key) {
+  try {
+    const indexKey = `index:${prefix}`;
+    const existing = (await kvs.get(indexKey)) || [];
+    if (!existing.includes(key)) {
+      existing.push(key);
+      await kvs.set(indexKey, existing);
+    }
+  } catch (err) {
+    // Index failure is non-fatal — the query path still works.
+    logger.warn('kvs_index_append_failed', { prefix, key, message: err.message });
+  }
+}
+
+// Only exposed for seeding and config updates — not for audit records.
 export async function deleteItem(key) {
   try {
     await kvs.delete(key);

@@ -8,17 +8,17 @@ describe('validateConfig', () => {
 
   it('throws E_VALIDATION on a negative threshold', () => {
     const bad = { ...DEFAULT_CONFIG, reportingThresholdInr: -1 };
-    expect(() => validateConfig(bad)).toThrow('E_VALIDATION');
+    expect(() => validateConfig(bad)).toThrow(/positive integer/);
   });
 
   it('throws E_VALIDATION on zero threshold', () => {
     const bad = { ...DEFAULT_CONFIG, reportingThresholdInr: 0 };
-    expect(() => validateConfig(bad)).toThrow('E_VALIDATION');
+    expect(() => validateConfig(bad)).toThrow(/positive integer/);
   });
 
   it('throws E_VALIDATION on non-integer threshold', () => {
     const bad = { ...DEFAULT_CONFIG, reportingThresholdInr: 1.5 };
-    expect(() => validateConfig(bad)).toThrow('E_VALIDATION');
+    expect(() => validateConfig(bad)).toThrow(/positive integer/);
   });
 
   it('allows weights summing above 100 (scoring caps at 100)', () => {
@@ -28,7 +28,7 @@ describe('validateConfig', () => {
 
   it('throws on missing knownClauseIds', () => {
     const bad = { ...DEFAULT_CONFIG, knownClauseIds: [] };
-    expect(() => validateConfig(bad)).toThrow('E_VALIDATION');
+    expect(() => validateConfig(bad)).toThrow(/non-empty knownClauseIds/);
   });
 });
 

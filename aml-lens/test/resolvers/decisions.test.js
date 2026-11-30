@@ -72,27 +72,27 @@ describe('recordDecision', () => {
 
   it('throws E_VALIDATION when decision is missing', async () => {
     const bad = { ...validPayload, decision: 'INVALID_OPTION' };
-    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow('E_VALIDATION');
+    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow(/Decision must be one of/);
   });
 
   it('throws E_VALIDATION when reason is too short', async () => {
     const bad = { ...validPayload, reason: 'Short' };
-    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow('E_VALIDATION');
+    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow(/at least 20 characters/);
   });
 
   it('throws E_VALIDATION for ESCALATE without evidence', async () => {
     const bad = { ...validPayload, decision: 'ESCALATE', evidenceTxnIds: [] };
-    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow('E_VALIDATION');
+    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow(/at least one piece of evidence/);
   });
 
   it('throws E_VALIDATION when evidence ID does not belong to the alert', async () => {
     const bad = { ...validPayload, decision: 'ESCALATE', evidenceTxnIds: ['TXN-999999'] };
-    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow('E_VALIDATION');
+    await expect(recordDecision(bad, 'acc-001', 'Priya Nair')).rejects.toThrow(/does not belong/);
   });
 
   it('throws E_CONFLICT when a decision already exists', async () => {
     // Simulate an existing audit record.
     storeMock.listByPrefix.mockResolvedValue([{ value: { decision: 'CLOSE' } }]);
-    await expect(recordDecision(validPayload, 'acc-001', 'Priya Nair')).rejects.toThrow('E_CONFLICT');
+    await expect(recordDecision(validPayload, 'acc-001', 'Priya Nair')).rejects.toThrow(/already been recorded/);
   });
 });

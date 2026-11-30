@@ -88,11 +88,11 @@ function makeTransfer(rng, dayOffset, type, amount, narration) {
 function buildR1Alert(rng, alertId, issueKey) {
   const name = `${randChoice(rng, FIRST_NAMES)} ${randChoice(rng, LAST_NAMES)}`;
   const city = randChoice(rng, CITIES);
-  const amount = randInt(rng, 90000, 99000);
+  // Each deposit independently within [90000, 99999] to guarantee R1 fires.
   const transactions = [
-    makeDeposit(rng, 0, amount),
-    makeDeposit(rng, 2, amount + randInt(rng, 0, 500)),
-    makeDeposit(rng, 5, amount - randInt(rng, 0, 500)),
+    makeDeposit(rng, 0, randInt(rng, 90000, 99000)),
+    makeDeposit(rng, 2, randInt(rng, 90000, 99000)),
+    makeDeposit(rng, 5, randInt(rng, 90000, 99000)),
     // Benign transactions.
     makeTransfer(rng, 10, 'TRANSFER_IN', randInt(rng, 5000, 15000)),
     makeTransfer(rng, 15, 'TRANSFER_OUT', randInt(rng, 2000, 8000)),
