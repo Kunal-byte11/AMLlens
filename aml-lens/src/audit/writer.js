@@ -8,8 +8,16 @@ import { keys } from '../storage/keys.js';
 import { ValidationError } from '../errors.js';
 
 const REQUIRED_FIELDS = [
-  'issueKey', 'alertId', 'reviewerAccountId', 'reviewerName',
-  'decidedAt', 'decision', 'reason', 'riskScore', 'riskBand', 'rulesVersion',
+  'issueKey',
+  'alertId',
+  'reviewerAccountId',
+  'reviewerName',
+  'decidedAt',
+  'decision',
+  'reason',
+  'riskScore',
+  'riskBand',
+  'rulesVersion',
 ];
 
 const VALID_DECISIONS = ['ESCALATE', 'CLOSE', 'REQUEST_INFO'];

@@ -30,6 +30,22 @@ describe('validateConfig', () => {
     const bad = { ...DEFAULT_CONFIG, knownClauseIds: [] };
     expect(() => validateConfig(bad)).toThrow(/non-empty knownClauseIds/);
   });
+
+  it('throws on non-object config', () => {
+    expect(() => validateConfig(null)).toThrow(/Config must be an object/);
+  });
+
+  it('throws on invalid r3SpikeMult and r3AbsMinInr', () => {
+    expect(() => validateConfig({ ...DEFAULT_CONFIG, r3SpikeMult: 0 })).toThrow(/r3SpikeMult/);
+    expect(() => validateConfig({ ...DEFAULT_CONFIG, r3AbsMinInr: -5 })).toThrow(/r3AbsMinInr/);
+  });
+
+  it('throws on invalid weights or bands', () => {
+    expect(() => validateConfig({ ...DEFAULT_CONFIG, weights: { R1: 10 } })).toThrow(
+      /numeric weights/
+    );
+    expect(() => validateConfig({ ...DEFAULT_CONFIG, bands: {} })).toThrow(/bands/);
+  });
 });
 
 describe('scoreToBand', () => {

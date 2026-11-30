@@ -9,7 +9,7 @@ export const DEFAULT_CONFIG = {
 
   // R1 - Near-threshold deposits
   reportingThresholdInr: 100000,
-  r1MinRatio: 0.9,         // 90% of threshold
+  r1MinRatio: 0.9, // 90% of threshold
   r1MaxRatioExclusive: 1.0, // strictly less than 100%
   r1MinCount: 3,
   r1WindowDays: 7,
@@ -19,15 +19,15 @@ export const DEFAULT_CONFIG = {
   r2WindowHours: 24,
 
   // R3 - Amount spike
-  r3SpikeMult: 5,          // 5x the customer's trailing median
-  r3AbsMinInr: 50000,      // INR 50,000 absolute floor
+  r3SpikeMult: 5, // 5x the customer's trailing median
+  r3AbsMinInr: 50000, // INR 50,000 absolute floor
   r3LookbackDays: 90,
-  r3MinHistoryCount: 5,    // need at least 5 prior transactions to compute median
+  r3MinHistoryCount: 5, // need at least 5 prior transactions to compute median
 
   // Weights for each rule (summed, capped at 100)
   weights: {
     R1: 40,
-    R2: 35,  // raised from 25 so R2-only alerts reach Medium (band >= 30)
+    R2: 35, // raised from 25 so R2-only alerts reach Medium (band >= 30)
     R3: 30,
   },
 
@@ -78,7 +78,12 @@ export function validateConfig(config) {
   }
 
   const { weights } = config;
-  if (!weights || typeof weights.R1 !== 'number' || typeof weights.R2 !== 'number' || typeof weights.R3 !== 'number') {
+  if (
+    !weights ||
+    typeof weights.R1 !== 'number' ||
+    typeof weights.R2 !== 'number' ||
+    typeof weights.R3 !== 'number'
+  ) {
     throw new ValidationError('Config must have numeric weights for R1, R2, R3.');
   }
 

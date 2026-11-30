@@ -28,8 +28,8 @@ export async function getAlertContext(issueKey) {
     throw new NotFoundError(`No AML Lens alert found for issue ${issueKey}.`);
   }
 
-  const config = (await getItem(keys.config())) ||
-    (await import('../engine/config.js')).DEFAULT_CONFIG;
+  const config =
+    (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
 
   const { score, band, triggered } = scoreAlert(alert, config);
 
@@ -37,7 +37,7 @@ export async function getAlertContext(issueKey) {
   return {
     alertId: alert.alertId,
     customerRef: alert.customerRef,
-    city: alert.city,          // city is not a protected attribute
+    city: alert.city, // city is not a protected attribute
     score,
     band,
     rulesVersion: config.version,
@@ -78,8 +78,8 @@ export async function submitDraftNote(issueKey, noteText) {
     throw new NotFoundError(`No AML Lens alert found for issue ${issueKey}.`);
   }
 
-  const config = (await getItem(keys.config())) ||
-    (await import('../engine/config.js')).DEFAULT_CONFIG;
+  const config =
+    (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
 
   const validation = validateCitations(noteText, alert, config.knownClauseIds);
   const draftHash = hashNote(noteText);
@@ -87,6 +87,7 @@ export async function submitDraftNote(issueKey, noteText) {
   const draft = {
     text: noteText,
     draftHash,
+    agentDraftHash: draftHash,
     submittedAt: new Date().toISOString(),
     validation,
     rulesVersion: config.version,

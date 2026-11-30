@@ -3,12 +3,26 @@ import { scoreAlert } from '../../src/engine/score.js';
 import { DEFAULT_CONFIG } from '../../src/engine/config.js';
 
 function makeDeposit(txnId, dateStr, amount) {
-  return { txnId, date: dateStr, type: 'CASH_DEPOSIT', amountInr: amount, narration: 'Cash', counterpartyRef: 'X' };
+  return {
+    txnId,
+    date: dateStr,
+    type: 'CASH_DEPOSIT',
+    amountInr: amount,
+    narration: 'Cash',
+    counterpartyRef: 'X',
+  };
 }
 
 // Builds a minimal alert object.
 function alert(transactions, name = 'Test User', city = 'Mumbai') {
-  return { alertId: 'ALERT-00001', issueKey: 'AML-1', customerRef: 'CUST-01', customerName: name, city, transactions };
+  return {
+    alertId: 'ALERT-00001',
+    issueKey: 'AML-1',
+    customerRef: 'CUST-01',
+    customerName: name,
+    city,
+    transactions,
+  };
 }
 
 // R1-only: 3 near-threshold deposits within 7 days.
@@ -38,12 +52,18 @@ function r3Txns() {
   const history = Array.from({ length: 10 }, (_, i) => ({
     txnId: `TXN-${String(i + 1).padStart(6, '0')}`,
     date: new Date(base + i * 5 * 86400000).toISOString(),
-    type: 'TRANSFER_IN', amountInr: 10000, narration: '', counterpartyRef: '',
+    type: 'TRANSFER_IN',
+    amountInr: 10000,
+    narration: '',
+    counterpartyRef: '',
   }));
   history.push({
     txnId: 'TXN-000011',
     date: new Date(base + 60 * 86400000).toISOString(),
-    type: 'TRANSFER_IN', amountInr: 60000, narration: '', counterpartyRef: '',
+    type: 'TRANSFER_IN',
+    amountInr: 60000,
+    narration: '',
+    counterpartyRef: '',
   });
   return history;
 }
@@ -81,12 +101,18 @@ describe('scoreAlert', () => {
     const history = Array.from({ length: 10 }, (_, i) => ({
       txnId: `TXN-B${String(i + 1).padStart(5, '0')}`,
       date: new Date(base + i * 5 * 86400000).toISOString(),
-      type: 'TRANSFER_IN', amountInr: 10000, narration: '', counterpartyRef: '',
+      type: 'TRANSFER_IN',
+      amountInr: 10000,
+      narration: '',
+      counterpartyRef: '',
     }));
     const spike = {
       txnId: 'TXN-S0001',
       date: new Date(base + 60 * 86400000).toISOString(),
-      type: 'TRANSFER_IN', amountInr: 60000, narration: '', counterpartyRef: '',
+      type: 'TRANSFER_IN',
+      amountInr: 60000,
+      narration: '',
+      counterpartyRef: '',
     };
     const a = alert([...history, spike, ...r1Deposits]);
     const { score, band } = scoreAlert(a, DEFAULT_CONFIG);
@@ -95,7 +121,16 @@ describe('scoreAlert', () => {
   });
 
   it('scores 0 and Low when no rules trigger', () => {
-    const a = alert([{ txnId: 'TXN-000001', date: '2026-10-01', type: 'TRANSFER_IN', amountInr: 500, narration: '', counterpartyRef: '' }]);
+    const a = alert([
+      {
+        txnId: 'TXN-000001',
+        date: '2026-10-01',
+        type: 'TRANSFER_IN',
+        amountInr: 500,
+        narration: '',
+        counterpartyRef: '',
+      },
+    ]);
     const { score, band } = scoreAlert(a, DEFAULT_CONFIG);
     expect(score).toBe(0);
     expect(band).toBe('Low');
@@ -113,12 +148,18 @@ describe('scoreAlert', () => {
     const history = Array.from({ length: 10 }, (_, i) => ({
       txnId: `TXN-H${String(i + 1).padStart(5, '0')}`,
       date: new Date(base + i * 5 * 86400000).toISOString(),
-      type: 'TRANSFER_IN', amountInr: 10000, narration: '', counterpartyRef: '',
+      type: 'TRANSFER_IN',
+      amountInr: 10000,
+      narration: '',
+      counterpartyRef: '',
     }));
     const spike = {
       txnId: 'TXN-S0001',
       date: new Date(base + 60 * 86400000).toISOString(),
-      type: 'TRANSFER_IN', amountInr: 60000, narration: '', counterpartyRef: '',
+      type: 'TRANSFER_IN',
+      amountInr: 60000,
+      narration: '',
+      counterpartyRef: '',
     };
     const a = alert([...history, spike, ...r1Deposits, ...r2Burst]);
     const { score } = scoreAlert(a, bigWeightConfig);

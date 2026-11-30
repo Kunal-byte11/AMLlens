@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  Box, Stack, Inline,
-  Text, Heading, Lozenge,
-  TextArea, Button, SectionMessage,
+  Box,
+  Stack,
+  Inline,
+  Text,
+  Heading,
+  Lozenge,
+  Label,
+  TextArea,
+  LoadingButton,
+  SectionMessage,
 } from '@forge/react';
 
 export function DraftNote({ issueKey, initialDraft, onSaved }) {
@@ -11,6 +18,11 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
   const [editText, setEditText] = useState(initialDraft?.text || '');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+
+  useEffect(() => {
+    setDraft(initialDraft);
+    setEditText(initialDraft?.text || '');
+  }, [initialDraft]);
 
   const noDraft = !draft;
 
@@ -24,6 +36,7 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
           ...draft,
           text: editText,
           draftHash: res.data.draftHash,
+          agentDraftHash: res.data.agentDraftHash ?? draft?.agentDraftHash ?? null,
           validation: res.data.validation,
           source: 'analyst',
         };
@@ -32,7 +45,7 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
       } else {
         setSaveError(res.error || 'Could not save the note. Try again.');
       }
-    } catch (err) {
+    } catch {
       setSaveError('Could not save the note. Try again.');
     } finally {
       setSaving(false);
@@ -43,7 +56,7 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
     <Box>
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center">
-          <Heading size="small">AI draft note</Heading>
+          <Heading as="h3">AI draft note</Heading>
           <Lozenge appearance="new">AI draft</Lozenge>
           {draft && (
             <Lozenge appearance={draft.validation?.status === 'VALID' ? 'success' : 'removed'}>
@@ -55,20 +68,22 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
         {noDraft && (
           <SectionMessage appearance="information">
             <Text>
-              No draft yet. Open Rovo, choose "AML Lens Investigator", and ask it to investigate{' '}
-              {issueKey}.
+              No draft yet. Open Rovo, choose &quot;AML Lens Investigator&quot;, and ask it to
+              investigate {issueKey}.
             </Text>
           </SectionMessage>
         )}
 
-        {!noDraft && draft.validation?.status === 'INVALID' && draft.validation.errors?.length > 0 && (
-          <SectionMessage appearance="warning" title="Citation errors in this draft">
-            {draft.validation.errors.map((e, i) => (
-              <Text key={i}>{e}</Text>
-            ))}
-            <Text>Edit the draft before using it.</Text>
-          </SectionMessage>
-        )}
+        {!noDraft &&
+          draft.validation?.status === 'INVALID' &&
+          draft.validation.errors?.length > 0 && (
+            <SectionMessage appearance="warning" title="Citation errors in this draft">
+              {draft.validation.errors.map((e, i) => (
+                <Text key={i}>{e}</Text>
+              ))}
+              <Text>Edit the draft before using it.</Text>
+            </SectionMessage>
+          )}
 
         {saveError && (
           <SectionMessage appearance="error">
@@ -76,8 +91,9 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
           </SectionMessage>
         )}
 
+        <Label labelFor="draft-note-textarea">Draft note</Label>
         <TextArea
-          label="Draft note"
+          id="draft-note-textarea"
           value={editText}
           onChange={(e) => setEditText(e.target.value)}
           isDisabled={saving}
@@ -85,15 +101,15 @@ export function DraftNote({ issueKey, initialDraft, onSaved }) {
           maxLength={4000}
         />
 
-        <Inline>
-          <Button
+        <Inline space="space.100" alignBlock="center">
+          <LoadingButton
             appearance="primary"
             onClick={handleSave}
             isLoading={saving}
             isDisabled={saving || editText.trim().length === 0}
           >
             Save note
-          </Button>
+          </LoadingButton>
           <Text>{editText.length}/4000 characters</Text>
         </Inline>
       </Stack>

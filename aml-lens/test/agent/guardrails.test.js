@@ -6,10 +6,12 @@
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import yaml from 'js-yaml'; // [VERIFY: add js-yaml to devDependencies if manifest parsing is needed]
+
+const asAppRequestJira = jest.fn();
 
 jest.unstable_mockModule('@forge/api', () => ({
-  requestJira: jest.fn(),
+  requestJira: asAppRequestJira,
+  asApp: () => ({ requestJira: asAppRequestJira }),
 }));
 
 jest.unstable_mockModule('../../src/storage/store.js', () => ({
@@ -29,7 +31,14 @@ describe('agent guardrails', () => {
     customerName: 'Should Not Appear',
     city: 'Mumbai',
     transactions: [
-      { txnId: 'TXN-000001', date: '2026-10-01', type: 'CASH_DEPOSIT', amountInr: 95000, narration: 'Cash', counterpartyRef: 'X' },
+      {
+        txnId: 'TXN-000001',
+        date: '2026-10-01',
+        type: 'CASH_DEPOSIT',
+        amountInr: 95000,
+        narration: 'Cash',
+        counterpartyRef: 'X',
+      },
     ],
     triggerReason: 'R1',
     createdAt: '2026-10-01T00:00:00Z',
@@ -38,9 +47,16 @@ describe('agent guardrails', () => {
   const mockConfig = {
     version: 'v1.0',
     reportingThresholdInr: 100000,
-    r1MinRatio: 0.9, r1MaxRatioExclusive: 1.0, r1MinCount: 3, r1WindowDays: 7,
-    r2MinCount: 10, r2WindowHours: 24,
-    r3SpikeMult: 5, r3AbsMinInr: 50000, r3LookbackDays: 90, r3MinHistoryCount: 5,
+    r1MinRatio: 0.9,
+    r1MaxRatioExclusive: 1.0,
+    r1MinCount: 3,
+    r1WindowDays: 7,
+    r2MinCount: 10,
+    r2WindowHours: 24,
+    r3SpikeMult: 5,
+    r3AbsMinInr: 50000,
+    r3LookbackDays: 90,
+    r3MinHistoryCount: 5,
     weights: { R1: 40, R2: 25, R3: 30 },
     bands: { Low: 0, Medium: 30, High: 60 },
     clauseMap: { R1: 'AML-POL-3.1', R2: 'AML-POL-3.2', R3: 'AML-POL-3.3' },
@@ -92,5 +108,13 @@ describe('agent guardrails', () => {
     const { requestJira } = await import('@forge/api');
     await submitDraftNote('AML-1', 'TXN-000001 per AML-POL-3.1.');
     expect(requestJira).not.toHaveBeenCalled();
+  });
+
+  it('manifest exposes exactly the two permitted agent actions', () => {
+    const manifestText = readFileSync(resolve(process.cwd(), 'manifest.yml'), 'utf8');
+    const actionBlockMatch = manifestText.match(/  action:\n([\s\S]*?)\n  function:/);
+    expect(actionBlockMatch).not.toBeNull();
+    const actionKeys = [...actionBlockMatch[1].matchAll(/^\s+- key:\s+(\S+)/gm)].map((m) => m[1]);
+    expect(actionKeys).toEqual(['aml-lens-get-alert-context', 'aml-lens-submit-draft-note']);
   });
 });

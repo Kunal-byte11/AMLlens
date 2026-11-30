@@ -21,8 +21,8 @@ import { logger } from '../logger.js';
  * }}
  */
 export async function runEvaluation() {
-  const config = (await getItem(keys.config())) ||
-    (await import('../engine/config.js')).DEFAULT_CONFIG;
+  const config =
+    (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
 
   // Load all alert records.
   const alertResults = await listByPrefix('alert:');
@@ -38,14 +38,18 @@ export async function runEvaluation() {
   let benignTotal = 0;
   let benignLow = 0;
 
-  const perRuleCounts = { R1: { planted: 0, caught: 0 }, R2: { planted: 0, caught: 0 }, R3: { planted: 0, caught: 0 } };
+  const perRuleCounts = {
+    R1: { planted: 0, caught: 0 },
+    R2: { planted: 0, caught: 0 },
+    R3: { planted: 0, caught: 0 },
+  };
 
   for (const alert of alerts) {
     // Only this resolver may read truth:*.
     const truth = await getItem(keys.truth(alert.alertId));
     if (!truth) continue;
 
-    const { score, band, triggered } = scoreAlert(alert, config);
+    const { band, triggered } = scoreAlert(alert, config);
     const isLow = band === 'Low';
     const isTriggered = triggered.length > 0;
 

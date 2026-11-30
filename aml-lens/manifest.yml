@@ -1,18 +1,27 @@
 modules:
   jira:issuePanel:
     - key: aml-lens-panel
-      function: resolver
+      resource: main
+      render: native
+      resolver:
+        function: resolver
       title: AML Lens
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
 
   jira:projectPage:
     - key: aml-lens-project-page
-      function: resolver
+      resource: main
+      render: native
+      resolver:
+        function: resolver
       title: AML Lens
 
   jira:adminPage:
     - key: aml-lens-admin-page
-      function: resolver
+      resource: main
+      render: native
+      resolver:
+        function: resolver
       title: AML Lens Admin
 
   rovo:agent:
@@ -57,7 +66,7 @@ modules:
   action:
     - key: aml-lens-get-alert-context
       name: Get Alert Context
-      function: resolver
+      function: get-alert-context-fn
       actionVerb: GET
       description: >
         Returns the alert context for a Jira issue key: risk score, triggered
@@ -73,7 +82,7 @@ modules:
 
     - key: aml-lens-submit-draft-note
       name: Submit Draft Note
-      function: resolver
+      function: submit-draft-note-fn
       actionVerb: CREATE
       description: >
         Validates and stores a draft investigation note for a Jira issue key.
@@ -97,6 +106,14 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: get-alert-context-fn
+      handler: index.getAlertContextHandler
+    - key: submit-draft-note-fn
+      handler: index.submitDraftNoteHandler
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
 
 app:
   runtime:

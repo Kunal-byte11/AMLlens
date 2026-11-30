@@ -19,7 +19,9 @@ export function validateCitations(noteText, alert, knownClauseIds) {
   const clauseMatches = [...new Set((noteText.match(CLAUSE_RE) || []).map((s) => s.toUpperCase()))];
 
   if (txnMatches.length === 0 && clauseMatches.length === 0) {
-    errors.push('No evidence cited. The note must reference at least one transaction ID or policy clause.');
+    errors.push(
+      'No evidence cited. The note must reference at least one transaction ID or policy clause.'
+    );
   }
 
   const alertTxnIds = new Set((alert.transactions || []).map((t) => t.txnId.toUpperCase()));

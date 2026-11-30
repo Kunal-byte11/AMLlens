@@ -32,7 +32,10 @@ describe('checkR2 - velocity / transaction burst', () => {
     const base = new Date('2026-10-01T00:00:00Z').getTime();
     // Space them 2.78 hours apart -> span = 25 hours for 10 txns.
     const txns = Array.from({ length: 10 }, (_, i) =>
-      makeTxn(`TXN-${String(i + 1).padStart(6, '0')}`, new Date(base + i * 2.78 * 3600 * 1000).toISOString())
+      makeTxn(
+        `TXN-${String(i + 1).padStart(6, '0')}`,
+        new Date(base + i * 2.78 * 3600 * 1000).toISOString()
+      )
     );
     const result = checkR2(txns, DEFAULT_CONFIG);
     expect(result.triggered).toBe(false);

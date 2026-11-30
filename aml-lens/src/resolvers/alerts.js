@@ -8,7 +8,6 @@ import { validateCitations } from '../validation/citations.js';
 import { hashNote } from '../audit/writer.js';
 import { NotFoundError, ValidationError } from '../errors.js';
 import { logger } from '../logger.js';
-import { createHash } from 'crypto';
 
 /**
  * Returns the full assessment for an AML alert issue.
@@ -24,7 +23,8 @@ export async function getAssessment(issueKey) {
     throw new NotFoundError(`No AML Lens alert found for issue ${issueKey}.`);
   }
 
-  const config = (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
+  const config =
+    (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
   const assessment = scoreAlert(alert, config);
 
   // Load draft if present (never load truth:*).
@@ -66,13 +66,19 @@ export async function saveEditedNote(issueKey, text) {
     throw new NotFoundError(`No AML Lens alert found for issue ${issueKey}.`);
   }
 
-  const config = (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
+  const config =
+    (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
   const validation = validateCitations(text, alert, config.knownClauseIds);
   const draftHash = hashNote(text);
+  const existingDraft = await getItem(keys.draft(issueKey));
+  const agentDraftHash =
+    existingDraft?.agentDraftHash ||
+    (existingDraft?.source === 'agent' ? existingDraft.draftHash : null);
 
   const draft = {
     text,
     draftHash,
+    agentDraftHash,
     submittedAt: new Date().toISOString(),
     validation,
     rulesVersion: config.version,
@@ -82,14 +88,16 @@ export async function saveEditedNote(issueKey, text) {
   await setItem(keys.draft(issueKey), draft);
   logger.info('draft_saved', { issueKey, status: validation.status });
 
-  return { draftHash, validation };
+  return { draftHash, agentDraftHash, validation };
 }
 
 async function loadAuditRecords(issueKey) {
   try {
     const { listByPrefix } = await import('../storage/store.js');
     const results = await listByPrefix(keys.auditPrefix(issueKey));
-    return results.map((r) => r.value).sort((a, b) => new Date(a.decidedAt) - new Date(b.decidedAt));
+    return results
+      .map((r) => r.value)
+      .sort((a, b) => new Date(a.decidedAt) - new Date(b.decidedAt));
   } catch {
     return [];
   }

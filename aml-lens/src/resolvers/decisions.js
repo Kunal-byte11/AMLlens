@@ -2,7 +2,7 @@
 // Analyst role required. Writes audit record first, then transitions Jira status.
 // If the transition fails, audit record is kept and statusTransition=FAILED is returned (TR-010).
 
-import { requestJira } from '@forge/api';
+import { asApp, route } from '@forge/api';
 import { getItem } from '../storage/store.js';
 import { keys } from '../storage/keys.js';
 import { writeAudit } from '../audit/writer.js';
@@ -59,15 +59,19 @@ export async function recordDecision(payload, accountId, reviewerName) {
   const { listByPrefix } = await import('../storage/store.js');
   const existing = await listByPrefix(keys.auditPrefix(issueKey));
   if (existing.length > 0) {
-    throw new ConflictError('A decision has already been recorded for this alert. Contact your manager if a correction is needed.');
+    throw new ConflictError(
+      'A decision has already been recorded for this alert. Contact your manager if a correction is needed.'
+    );
   }
 
-  const config = (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
+  const config =
+    (await getItem(keys.config())) || (await import('../engine/config.js')).DEFAULT_CONFIG;
   const { scoreAlert } = await import('../engine/score.js');
   const { score, band, rulesVersion } = scoreAlert(alert, config);
 
   const draft = await getItem(keys.draft(issueKey));
-  const draftHash = draft ? draft.draftHash : null;
+  const draftHash = draft ? draft.agentDraftHash || draft.draftHash : null;
+  const effectiveFinalNote = finalNote ?? (draft ? draft.text : null);
 
   // Write audit first (TR-010).
   const auditKey = await writeAudit({
@@ -84,7 +88,7 @@ export async function recordDecision(payload, accountId, reviewerName) {
     rulesVersion,
     draftPresent: !!draft,
     draftHash,
-    finalNote: finalNote || null,
+    finalNote: effectiveFinalNote,
     statusTransition: 'SKIPPED', // Will be updated after transition attempt.
   });
 
@@ -114,7 +118,7 @@ export async function recordDecision(payload, accountId, reviewerName) {
 
 async function transitionIssue(issueKey, targetStatus) {
   // Get available transitions.
-  const transRes = await requestJira(`/rest/api/3/issue/${issueKey}/transitions`, {
+  const transRes = await asApp().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
     method: 'GET',
   });
   const transData = await transRes.json();
@@ -126,7 +130,7 @@ async function transitionIssue(issueKey, targetStatus) {
     throw new Error(`No transition to "${targetStatus}" found for ${issueKey}.`);
   }
 
-  const doRes = await requestJira(`/rest/api/3/issue/${issueKey}/transitions`, {
+  const doRes = await asApp().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ transition: { id: transition.id } }),

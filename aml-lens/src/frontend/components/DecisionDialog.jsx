@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  ModalDialog,
-  Stack, Inline, Box,
-  Text, Heading,
-  Button, RadioGroup, TextArea,
-  SectionMessage, Checkbox,
+  Modal,
+  ModalTransition,
+  ModalHeader,
+  ModalTitle,
+  ModalBody,
+  ModalFooter,
+  Stack,
+  Box,
+  Text,
+  Heading,
+  Label,
+  Button,
+  LoadingButton,
+  RadioGroup,
+  TextArea,
+  SectionMessage,
+  Checkbox,
 } from '@forge/react';
 
 const DECISION_OPTIONS = [
@@ -14,7 +26,7 @@ const DECISION_OPTIONS = [
   { label: 'Request more information', value: 'REQUEST_INFO' },
 ];
 
-export function DecisionDialog({ issueKey, flaggedTxns, draftHash, onClose, onConfirmed }) {
+export function DecisionDialog({ issueKey, flaggedTxns, draft, onClose, onConfirmed }) {
   const [decision, setDecision] = useState('');
   const [reason, setReason] = useState('');
   const [evidence, setEvidence] = useState([]);
@@ -53,7 +65,7 @@ export function DecisionDialog({ issueKey, flaggedTxns, draftHash, onClose, onCo
         decision,
         reason: reason.trim(),
         evidenceTxnIds: evidence,
-        finalNote: null,
+        finalNote: draft?.text || null,
       });
       if (res.ok) {
         if (onConfirmed) onConfirmed(res.data);
@@ -67,79 +79,85 @@ export function DecisionDialog({ issueKey, flaggedTxns, draftHash, onClose, onCo
     }
   }
 
-  const draftEdited = false; // Will be computed after final note submission.
+  const draftEdited = Boolean(
+    draft?.agentDraftHash && draft?.draftHash && draft.agentDraftHash !== draft.draftHash
+  );
 
   return (
-    <ModalDialog
-      header="Record your decision"
-      onClose={onClose}
-      footer={
-        <Inline>
+    <ModalTransition>
+      <Modal onClose={onClose}>
+        <ModalHeader>
+          <ModalTitle>Record your decision</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <Stack space="space.200">
+            {draftEdited && (
+              <SectionMessage appearance="information">
+                <Text>You edited the AI draft. Both versions are saved in the audit record.</Text>
+              </SectionMessage>
+            )}
+
+            {submitError && (
+              <SectionMessage appearance="error">
+                <Text>{submitError}</Text>
+              </SectionMessage>
+            )}
+
+            {/* Evidence checkboxes */}
+            <Box>
+              <Heading as="h4">Evidence you relied on</Heading>
+              {flaggedTxns && flaggedTxns.length > 0 ? (
+                flaggedTxns.map((txn) => (
+                  <Checkbox
+                    key={txn.txnId}
+                    label={`${txn.txnId} — ${txn.type} INR ${txn.amountInr?.toLocaleString('en-IN')} on ${txn.date?.slice(0, 10)}`}
+                    isChecked={evidence.includes(txn.txnId)}
+                    onChange={() => toggleEvidence(txn.txnId)}
+                  />
+                ))
+              ) : (
+                <Text>No flagged transactions found.</Text>
+              )}
+              {errors.evidence && <Text color="color.text.danger">{errors.evidence}</Text>}
+            </Box>
+
+            {/* Decision radio group */}
+            <Box>
+              <Label labelFor="decision-radio-group">Decision</Label>
+              <RadioGroup
+                id="decision-radio-group"
+                name="decision"
+                options={DECISION_OPTIONS}
+                value={decision}
+                onChange={(e) => setDecision(e.target.value)}
+              />
+              {errors.decision && <Text color="color.text.danger">{errors.decision}</Text>}
+            </Box>
+
+            {/* Reason text area */}
+            <Box>
+              <Label labelFor="decision-reason-textarea">Reason (at least 20 characters)</Label>
+              <TextArea
+                id="decision-reason-textarea"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                isInvalid={Boolean(errors.reason)}
+                minimumRows={3}
+                maxLength={1000}
+              />
+              {errors.reason && <Text color="color.text.danger">{errors.reason}</Text>}
+            </Box>
+          </Stack>
+        </ModalBody>
+        <ModalFooter>
           <Button appearance="subtle" onClick={onClose} isDisabled={submitting}>
             Cancel
           </Button>
-          <Button appearance="primary" onClick={handleConfirm} isLoading={submitting}>
+          <LoadingButton appearance="primary" onClick={handleConfirm} isLoading={submitting}>
             Confirm decision
-          </Button>
-        </Inline>
-      }
-    >
-      <Stack space="space.200">
-        {draftEdited && (
-          <SectionMessage appearance="information">
-            <Text>You edited the AI draft. Both versions are saved in the audit record.</Text>
-          </SectionMessage>
-        )}
-
-        {submitError && (
-          <SectionMessage appearance="error">
-            <Text>{submitError}</Text>
-          </SectionMessage>
-        )}
-
-        {/* Evidence checkboxes */}
-        <Box>
-          <Heading size="small">Evidence you relied on</Heading>
-          {flaggedTxns && flaggedTxns.length > 0 ? (
-            flaggedTxns.map((txn) => (
-              <Checkbox
-                key={txn.txnId}
-                label={`${txn.txnId} — ${txn.type} INR ${txn.amountInr?.toLocaleString('en-IN')} on ${txn.date?.slice(0, 10)}`}
-                isChecked={evidence.includes(txn.txnId)}
-                onChange={() => toggleEvidence(txn.txnId)}
-              />
-            ))
-          ) : (
-            <Text>No flagged transactions found.</Text>
-          )}
-          {errors.evidence && <Text color="color.text.danger">{errors.evidence}</Text>}
-        </Box>
-
-        {/* Decision radio group */}
-        <Box>
-          <RadioGroup
-            label="Decision"
-            name="decision"
-            options={DECISION_OPTIONS}
-            value={decision}
-            onChange={(e) => setDecision(e.target.value)}
-          />
-          {errors.decision && <Text color="color.text.danger">{errors.decision}</Text>}
-        </Box>
-
-        {/* Reason text area */}
-        <Box>
-          <TextArea
-            label="Reason (at least 20 characters)"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            isInvalid={!!errors.reason}
-            minimumRows={3}
-            maxLength={1000}
-          />
-          {errors.reason && <Text color="color.text.danger">{errors.reason}</Text>}
-        </Box>
-      </Stack>
-    </ModalDialog>
+          </LoadingButton>
+        </ModalFooter>
+      </Modal>
+    </ModalTransition>
   );
 }

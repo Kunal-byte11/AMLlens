@@ -9,23 +9,15 @@
  * @returns {{ triggered: boolean, txnIds: string[], params: object }}
  */
 export function checkR1(transactions, config) {
-  const {
-    reportingThresholdInr,
-    r1MinRatio,
-    r1MaxRatioExclusive,
-    r1MinCount,
-    r1WindowDays,
-  } = config;
+  const { reportingThresholdInr, r1MinRatio, r1MaxRatioExclusive, r1MinCount, r1WindowDays } =
+    config;
 
   const lower = Math.floor(reportingThresholdInr * r1MinRatio);
-  const upper = reportingThresholdInr; // exclusive
+  const upper = Math.floor(reportingThresholdInr * (r1MaxRatioExclusive ?? 1.0)); // exclusive
 
   // Filter to qualifying CASH_DEPOSIT transactions.
   const qualifying = transactions.filter(
-    (t) =>
-      t.type === 'CASH_DEPOSIT' &&
-      t.amountInr >= lower &&
-      t.amountInr < upper
+    (t) => t.type === 'CASH_DEPOSIT' && t.amountInr >= lower && t.amountInr < upper
   );
 
   if (qualifying.length < r1MinCount) {

@@ -5,7 +5,6 @@ import { seedAlerts as runSeed } from '../data/seed.js';
 import { getItem, setItem } from '../storage/store.js';
 import { keys } from '../storage/keys.js';
 import { DEFAULT_CONFIG, validateConfig } from '../engine/config.js';
-import { ValidationError } from '../errors.js';
 import { logger } from '../logger.js';
 
 /**

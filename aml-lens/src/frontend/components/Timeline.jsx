@@ -49,9 +49,12 @@ export function Timeline({ timeline }) {
       { key: 'observation', content: <Text>{row.observation || '—'}</Text> },
       {
         key: 'flag',
-        content: row.flagRules && row.flagRules.length > 0
-          ? row.flagRules.map((r) => <RuleBadge key={r} rule={r} />)
-          : <Text>—</Text>,
+        content:
+          row.flagRules && row.flagRules.length > 0 ? (
+            row.flagRules.map((r) => <RuleBadge key={r} rule={r} />)
+          ) : (
+            <Text>—</Text>
+          ),
       },
     ],
   }));

@@ -56,8 +56,7 @@ export function checkR3(transactions, config) {
         spikeMult: r3SpikeMult,
         absMinInr: r3AbsMinInr,
         lookbackDays: r3LookbackDays,
-        medians: flagged.map((f) => ({ txnId: f.txn.txnId, median: Math.round(f.med) }),
-        ),
+        medians: flagged.map((f) => ({ txnId: f.txn.txnId, median: Math.round(f.med) })),
       },
     };
   }

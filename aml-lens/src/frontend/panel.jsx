@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import {
-  Box, Stack, Inline, Text, Heading, Strong, Lozenge,
-  Button, SectionMessage, Spinner, useProductContext,
+  Box,
+  Stack,
+  Inline,
+  Text,
+  Heading,
+  Lozenge,
+  Button,
+  SectionMessage,
+  Spinner,
+  useProductContext,
 } from '@forge/react';
 import { Timeline } from './components/Timeline.jsx';
 import { DraftNote } from './components/DraftNote.jsx';
@@ -22,9 +30,12 @@ function formatAmountInr(inr) {
 }
 
 function describeRule({ rule, params }) {
-  if (rule === 'R1') return `${params.count || '3+'} cash deposits between ${formatAmountInr(params.lower)} and ${formatAmountInr(params.upper)} within ${params.windowDays} days.`;
-  if (rule === 'R2') return `${params.count || '10+'} transactions within ${params.windowHours} hours.`;
-  if (rule === 'R3') return `Transaction unusually large (>=${params.spikeMult}x the customer's trailing median).`;
+  if (rule === 'R1')
+    return `${params.count || '3+'} cash deposits between ${formatAmountInr(params.lower)} and ${formatAmountInr(params.upper)} within ${params.windowDays} days.`;
+  if (rule === 'R2')
+    return `${params.count || '10+'} transactions within ${params.windowHours} hours.`;
+  if (rule === 'R3')
+    return `Transaction unusually large (>=${params.spikeMult}x the customer's trailing median).`;
   return '';
 }
 
@@ -39,19 +50,23 @@ export function Panel() {
   const [noAccess, setNoAccess] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [decisionRecorded, setDecisionRecorded] = useState(false);
+  const [transitionWarning, setTransitionWarning] = useState(false);
 
   useEffect(() => {
+    if (!context) return;
     if (!issueKey) {
       setNotAlert(true);
       setLoading(false);
       return;
     }
     loadAssessment();
-  }, [issueKey]);
+  }, [context, issueKey]);
 
   async function loadAssessment() {
     setLoading(true);
     setError(null);
+    setNotAlert(false);
+    setNoAccess(false);
     try {
       const res = await invoke('getAssessment', { issueKey });
       if (!res.ok) {
@@ -81,7 +96,10 @@ export function Panel() {
   if (noAccess) {
     return (
       <SectionMessage appearance="error">
-        <Text>You do not have access to AML Lens. Ask an administrator to add you to the aml-analysts group.</Text>
+        <Text>
+          You do not have access to AML Lens. Ask an administrator to add you to the aml-analysts
+          group.
+        </Text>
       </SectionMessage>
     );
   }
@@ -100,14 +118,21 @@ export function Panel() {
 
   if (!assessment) return null;
 
-  const { score, band, rulesVersion, triggered = [], timeline = [], draft, decisionSummary } = assessment;
+  const {
+    score,
+    band,
+    rulesVersion,
+    triggered = [],
+    timeline = [],
+    draft,
+    decisionSummary,
+  } = assessment;
   const flaggedTxnIds = new Set(triggered.flatMap((t) => t.txnIds || []));
   const flaggedTxns = timeline.filter((t) => flaggedTxnIds.has(t.txnId));
 
   return (
     <Box padding="space.200">
       <Stack space="space.200">
-
         {/* Header */}
         <Inline space="space.100" alignBlock="center">
           <Heading as="h2">Risk score: {score} / 100</Heading>
@@ -122,7 +147,10 @@ export function Panel() {
             <Heading as="h3">Why this alert</Heading>
             {triggered.map((t) => (
               <Text key={t.rule}>
-                <Strong>{t.rule} — {RULE_DESCRIPTIONS[t.rule]}</Strong> ({t.clauseId}): {describeRule(t)}
+                <Text weight="bold">
+                  {t.rule} — {RULE_DESCRIPTIONS[t.rule]}
+                </Text>{' '}
+                ({t.clauseId}): {describeRule(t)}
               </Text>
             ))}
           </Stack>
@@ -146,11 +174,24 @@ export function Panel() {
         />
 
         {/* Decision */}
+        {transitionWarning && (
+          <SectionMessage appearance="warning">
+            <Text>
+              Your decision was saved, but the issue status could not be updated. An administrator
+              can move it manually.
+            </Text>
+          </SectionMessage>
+        )}
         {decisionRecorded && decisionSummary ? (
           <SectionMessage appearance="success">
             <Text>
               Decision recorded by {decisionSummary.reviewerName} on{' '}
-              {new Date(decisionSummary.decidedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}.
+              {new Date(decisionSummary.decidedAt).toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })}
+              .
             </Text>
           </SectionMessage>
         ) : (
@@ -158,16 +199,20 @@ export function Panel() {
             Record decision
           </Button>
         )}
-
       </Stack>
 
       {showDialog && (
         <DecisionDialog
           issueKey={issueKey}
           flaggedTxns={flaggedTxns}
-          draftHash={draft?.draftHash}
+          draft={draft}
           onClose={() => setShowDialog(false)}
-          onConfirmed={() => { setShowDialog(false); setDecisionRecorded(true); loadAssessment(); }}
+          onConfirmed={(result) => {
+            setShowDialog(false);
+            setDecisionRecorded(true);
+            setTransitionWarning(result?.statusTransition === 'FAILED');
+            loadAssessment();
+          }}
         />
       )}
     </Box>

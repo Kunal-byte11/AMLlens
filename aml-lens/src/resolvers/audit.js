@@ -2,7 +2,6 @@
 // Manager role required. Returns audit records with optional filters.
 
 import { listByPrefix } from '../storage/store.js';
-import { keys } from '../storage/keys.js';
 import { logger } from '../logger.js';
 
 const AUDIT_ALL_PREFIX = 'audit:';

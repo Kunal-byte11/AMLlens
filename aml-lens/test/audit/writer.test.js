@@ -100,7 +100,11 @@ describe('writeAudit', () => {
   });
 
   it('sets draftEdited=true when draft and final hashes differ', async () => {
-    const rec = { ...validRecord, draftHash: hashNote('Original draft.'), finalNote: 'Edited version of the note.' };
+    const rec = {
+      ...validRecord,
+      draftHash: hashNote('Original draft.'),
+      finalNote: 'Edited version of the note.',
+    };
     await writeAudit(rec);
     const written = storeMock.setItem.mock.calls[0][1];
     expect(written.draftEdited).toBe(true);

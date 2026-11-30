@@ -2,7 +2,8 @@
 // UI Kit 2: the same function handles both resolver (invoke) calls and UI rendering.
 // Forge routes to this handler for all modules.
 
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+import { asApp, route } from '@forge/api';
 import { safeMessage } from './errors.js';
 import { logger } from './logger.js';
 import { requireRole } from './auth/roles.js';
@@ -14,6 +15,7 @@ import { runEvaluation } from './resolvers/evaluation.js';
 import { seedAlerts, getConfig, updateConfig } from './resolvers/admin.js';
 import { getAlertContext, submitDraftNote } from './agent/actions.js';
 
+const Resolver = typeof ResolverModule === 'function' ? ResolverModule : ResolverModule.default;
 const resolver = new Resolver();
 
 // --- Analyst resolvers ---
@@ -38,10 +40,24 @@ resolver.define('saveEditedNote', async ({ payload, context }) => {
   }
 });
 
+async function fetchDisplayName(accountId) {
+  if (!accountId) return 'Unknown reviewer';
+  try {
+    const res = await asApp().requestJira(route`/rest/api/3/user?accountId=${accountId}`, {
+      method: 'GET',
+    });
+    if (!res.ok) return 'Unknown reviewer';
+    const user = await res.json();
+    return user.displayName || 'Unknown reviewer';
+  } catch {
+    return 'Unknown reviewer';
+  }
+}
+
 resolver.define('recordDecision', async ({ payload, context }) => {
   try {
     await requireRole(context.accountId, 'Analyst');
-    const reviewerName = context.displayName || 'Unknown reviewer';
+    const reviewerName = context.displayName || (await fetchDisplayName(context.accountId));
     return { ok: true, data: await recordDecision(payload, context.accountId, reviewerName) };
   } catch (err) {
     logger.error('resolver_error', { resolver: 'recordDecision', code: err.code });
@@ -76,7 +92,10 @@ resolver.define('runEvaluation', async ({ payload: _payload, context }) => {
 resolver.define('seedAlerts', async ({ payload, context }) => {
   try {
     await requireRole(context.accountId, 'Admin');
-    return { ok: true, data: await seedAlerts(payload.projectKey || 'AML', payload.batchSize || 10) };
+    return {
+      ok: true,
+      data: await seedAlerts(payload.projectKey || 'AML', payload.batchSize || 10),
+    };
   } catch (err) {
     logger.error('resolver_error', { resolver: 'seedAlerts', code: err.code });
     return { ok: false, error: safeMessage(err) };
@@ -103,26 +122,31 @@ resolver.define('updateConfig', async ({ payload, context }) => {
   }
 });
 
-// --- Agent actions ---
+// --- Agent action handlers ---
+// Rovo action invocations receive (payload, context) directly rather than @forge/resolver's { call, context }.
 
-resolver.define('aml-lens-get-alert-context', async ({ payload, context }) => {
+export async function getAlertContextHandler(payload = {}, context = {}) {
   try {
-    await requireRole(context.accountId, 'Analyst');
-    return { ok: true, data: await getAlertContext(payload.issueKey) };
+    const accountId = context?.principal?.accountId || context?.accountId;
+    await requireRole(accountId, 'Analyst');
+    const issueKey = payload?.issueKey || payload?.context?.jira?.issueKey;
+    return { ok: true, data: await getAlertContext(issueKey) };
   } catch (err) {
     logger.error('action_error', { action: 'get-alert-context', code: err.code });
     return { ok: false, error: safeMessage(err) };
   }
-});
+}
 
-resolver.define('aml-lens-submit-draft-note', async ({ payload, context }) => {
+export async function submitDraftNoteHandler(payload = {}, context = {}) {
   try {
-    await requireRole(context.accountId, 'Analyst');
-    return { ok: true, data: await submitDraftNote(payload.issueKey, payload.noteText) };
+    const accountId = context?.principal?.accountId || context?.accountId;
+    await requireRole(accountId, 'Analyst');
+    const issueKey = payload?.issueKey || payload?.context?.jira?.issueKey;
+    return { ok: true, data: await submitDraftNote(issueKey, payload?.noteText) };
   } catch (err) {
     logger.error('action_error', { action: 'submit-draft-note', code: err.code });
     return { ok: false, error: safeMessage(err) };
   }
-});
+}
 
 export const handler = resolver.getDefinitions();

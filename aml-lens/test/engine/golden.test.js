@@ -28,7 +28,9 @@ describe('golden test - seed 42', () => {
 
     const recall = plantedCaught / plantedTotal;
 
-    console.log(`Recall: ${(recall * 100).toFixed(1)}% (${plantedCaught}/${plantedTotal}), planted in Low: ${plantedLow}`);
+    console.log(
+      `Recall: ${(recall * 100).toFixed(1)}% (${plantedCaught}/${plantedTotal}), planted in Low: ${plantedLow}`
+    );
 
     expect(plantedTotal).toBe(60);
     expect(recall).toBeGreaterThanOrEqual(0.95);

@@ -3,7 +3,7 @@
 // The highest matching role applies. Never cached beyond one invocation.
 // TR-008: every resolver and action imports requireRole from here.
 
-import { requestJira } from '@forge/api';
+import { asApp, asUser, route } from '@forge/api';
 import { ForbiddenError } from '../errors.js';
 import { logger } from '../logger.js';
 
@@ -16,36 +16,62 @@ const ROLE_GROUPS = {
 // Role hierarchy: higher index = higher privilege.
 const ROLE_ORDER = ['Analyst', 'Manager', 'Admin'];
 
-/**
- * Returns the highest role for accountId by checking Jira group membership.
- * Returns null if the user is in none of the groups.
- * [VERIFY: Jira group membership endpoint and scope, OQ-06, T-005]
- */
-export async function getRole(accountId) {
-  if (!accountId) return null;
-
+function pickHighestRole(groupNames) {
   for (const role of ['Admin', 'Manager', 'Analyst']) {
-    const groupName = ROLE_GROUPS[role];
-    const isMember = await isInGroup(accountId, groupName);
-    if (isMember) return role;
+    if (groupNames.has(ROLE_GROUPS[role])) {
+      return role;
+    }
   }
   return null;
 }
 
-async function isInGroup(accountId, groupName) {
+async function fetchUserGroups(accountId) {
   try {
-    // [VERIFY endpoint and scope against Jira Cloud REST API docs, OQ-06]
-    const response = await requestJira(
-      `/rest/api/3/group/member?groupname=${encodeURIComponent(groupName)}&includeInactiveUsers=false`,
+    const response = await asApp().requestJira(
+      route`/rest/api/3/user/groups?accountId=${accountId}`,
       { method: 'GET' }
     );
-    const data = await response.json();
-    if (!data.values) return false;
-    return data.values.some((m) => m.accountId === accountId);
+    if (response.ok !== false) {
+      const data = await response.json();
+      if (Array.isArray(data)) {
+        return new Set(data.map((g) => g.name));
+      }
+    } else {
+      logger.warn('user_groups_status', { status: response.status });
+    }
   } catch (err) {
-    logger.warn('group_check_failed', { group: groupName, message: err.message });
-    return false;
+    logger.warn('user_groups_failed', { message: err.message });
   }
+
+  // Fallback: read the calling user's own groups via asUser() (SPIKE.md Q6).
+  try {
+    const response = await asUser().requestJira(route`/rest/api/3/myself/groups`, {
+      method: 'GET',
+    });
+    if (response.ok !== false) {
+      const data = await response.json();
+      if (Array.isArray(data)) {
+        return new Set(data.map((g) => g.name));
+      }
+    } else {
+      logger.warn('myself_groups_status', { status: response.status });
+    }
+  } catch (err) {
+    logger.warn('myself_groups_failed', { message: err.message });
+  }
+
+  return null;
+}
+
+/**
+ * Returns the highest role for accountId by checking Jira group membership.
+ * Returns null if the user is in none of the groups.
+ */
+export async function getRole(accountId) {
+  if (!accountId) return null;
+  const groupNames = await fetchUserGroups(accountId);
+  if (!groupNames) return null;
+  return pickHighestRole(groupNames);
 }
 
 /**

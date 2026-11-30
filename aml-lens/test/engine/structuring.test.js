@@ -3,7 +3,14 @@ import { checkR1 } from '../../src/engine/rules/structuring.js';
 import { DEFAULT_CONFIG } from '../../src/engine/config.js';
 
 function makeDeposit(txnId, dateStr, amount) {
-  return { txnId, date: dateStr, type: 'CASH_DEPOSIT', amountInr: amount, narration: 'Cash deposit', counterpartyRef: 'CORP-001' };
+  return {
+    txnId,
+    date: dateStr,
+    type: 'CASH_DEPOSIT',
+    amountInr: amount,
+    narration: 'Cash deposit',
+    counterpartyRef: 'CORP-001',
+  };
 }
 
 describe('checkR1 - near-threshold deposits', () => {
@@ -69,7 +76,14 @@ describe('checkR1 - near-threshold deposits', () => {
 
   it('ignores non-CASH_DEPOSIT transactions', () => {
     const txns = [
-      { txnId: 'TXN-000001', date: '2026-10-01', type: 'TRANSFER_IN', amountInr: 95000, narration: '', counterpartyRef: '' },
+      {
+        txnId: 'TXN-000001',
+        date: '2026-10-01',
+        type: 'TRANSFER_IN',
+        amountInr: 95000,
+        narration: '',
+        counterpartyRef: '',
+      },
       makeDeposit('TXN-000002', '2026-10-02', 95000),
       makeDeposit('TXN-000003', '2026-10-03', 95000),
     ];

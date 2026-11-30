@@ -82,8 +82,13 @@ export function scoreAlert(alert, config = DEFAULT_CONFIG) {
 function buildObservation(txn, flagRules, config) {
   const parts = [];
   if (flagRules.includes('R1')) {
-    const pct = (((config.reportingThresholdInr - txn.amountInr) / config.reportingThresholdInr) * 100).toFixed(0);
-    parts.push(`Below INR ${config.reportingThresholdInr.toLocaleString('en-IN')} threshold by ${pct}%`);
+    const pct = (
+      ((config.reportingThresholdInr - txn.amountInr) / config.reportingThresholdInr) *
+      100
+    ).toFixed(0);
+    parts.push(
+      `Below INR ${config.reportingThresholdInr.toLocaleString('en-IN')} threshold by ${pct}%`
+    );
   }
   if (flagRules.includes('R2')) {
     parts.push('Part of a transaction burst');
